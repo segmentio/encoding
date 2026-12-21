@@ -2041,3 +2041,40 @@ func TestMarshalStringTagPointer(t *testing.T) {
 		})
 	}
 }
+
+type stringTagPtrMarshaler int
+
+func (*stringTagPtrMarshaler) MarshalJSON() ([]byte, error) { return []byte(`"pm"`), nil }
+
+// TestMarshalStringTagPointerMarshaler verifies that a ",string" pointer field
+// whose element has a pointer-receiver MarshalJSON keeps using the marshaler
+// when the enclosing struct is passed by value, the same as by pointer.
+func TestMarshalStringTagPointerMarshaler(t *testing.T) {
+	type S struct {
+		C *stringTagPtrMarshaler `json:",string"`
+	}
+	pm := stringTagPtrMarshaler(3)
+
+	byPtr, err := Marshal(&S{C: &pm})
+	if err != nil {
+		t.Fatalf("Marshal(&S) error: %v", err)
+	}
+	byValue, err := Marshal(S{C: &pm})
+	if err != nil {
+		t.Fatalf("Marshal(S) error: %v", err)
+	}
+	if string(byValue) != string(byPtr) {
+		t.Errorf("by value: %s, by pointer: %s", byValue, byPtr)
+	}
+	if string(byValue) == `{"C":"3"}` {
+		t.Errorf("MarshalJSON was not called: %s", byValue)
+	}
+
+	nilOut, err := Marshal(S{})
+	if err != nil {
+		t.Fatalf("Marshal(S{}) error: %v", err)
+	}
+	if string(nilOut) != `{"C":null}` {
+		t.Errorf("nil pointer: got %s, want {\"C\":null}", nilOut)
+	}
+}

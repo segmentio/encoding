@@ -253,10 +253,15 @@ func constructStringEncodeFunc(encode encodeFunc) encodeFunc {
 // `"null"` instead of `null`. This matches the behavior of encoding/json, which
 // applies the option to the underlying value. For non-pointer fields the field
 // encoder (ptrEncode) is quoted directly.
-func constructStringFieldEncodeFunc(t reflect.Type, seen map[reflect.Type]*structType, canAddr bool, ptrEncode encodeFunc) encodeFunc {
+//
+// A value behind a pointer is always addressable, so the element codec is
+// built with canAddr set, as constructPointerCodec does. Otherwise an element
+// type with a pointer-receiver MarshalJSON would lose its marshaler when the
+// enclosing struct is encoded by value.
+func constructStringFieldEncodeFunc(t reflect.Type, seen map[reflect.Type]*structType, ptrEncode encodeFunc) encodeFunc {
 	if t.Kind() == reflect.Ptr {
 		elem := t.Elem()
-		elemEncode := constructCodec(elem, seen, canAddr).encode
+		elemEncode := constructCodec(elem, seen, true).encode
 		return constructPointerEncodeFunc(elem, constructStringEncodeFunc(elemEncode))
 	}
 	return constructStringEncodeFunc(ptrEncode)
@@ -678,13 +683,13 @@ func appendStructFields(fields []structField, t reflect.Type, offset uintptr, se
 				reflect.Uint16,
 				reflect.Uint32,
 				reflect.Uint64:
-				codec.encode = constructStringFieldEncodeFunc(f.Type, seen, canAddr, codec.encode)
+				codec.encode = constructStringFieldEncodeFunc(f.Type, seen, codec.encode)
 				codec.decode = constructStringToIntDecodeFunc(typ, codec.decode)
 			case reflect.Bool,
 				reflect.Float32,
 				reflect.Float64,
 				reflect.String:
-				codec.encode = constructStringFieldEncodeFunc(f.Type, seen, canAddr, codec.encode)
+				codec.encode = constructStringFieldEncodeFunc(f.Type, seen, codec.encode)
 				codec.decode = constructStringDecodeFunc(codec.decode)
 			}
 		}
