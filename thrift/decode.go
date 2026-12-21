@@ -428,10 +428,10 @@ func (dec *structDecoder) decode(r Reader, v reflect.Value, flags flags) error {
 	}
 
 	for i, required := range dec.required {
-		if mask := required & seen[i]; mask != required {
+		if missing := required &^ seen[i]; missing != 0 {
 			i *= 64
-			for (mask & 1) != 0 {
-				mask >>= 1
+			for (missing & 1) == 0 {
+				missing >>= 1
 				i++
 			}
 			field := &dec.fields[i]
@@ -488,12 +488,12 @@ func decodeFuncStructOf(t reflect.Type, seen decodeFuncCache) decodeFunc {
 		}
 	}
 
-	dec.fields = make([]structDecoderField, (maxID-minID)+1)
+	dec.fields = make([]structDecoderField, int(maxID)-int(minID)+1)
 	dec.minID = minID
-	dec.required = make([]uint64, len(fields)/64+1)
+	dec.required = make([]uint64, (len(dec.fields)+63)/64)
 
 	for _, f := range fields {
-		i := f.id - minID
+		i := int(f.id) - int(minID)
 		p := dec.fields[i]
 		if p.decode != nil {
 			panic(fmt.Errorf("thrift struct field id %d is present multiple times in %s with types %s and %s", f.id, t, p.typ, f.typ))
